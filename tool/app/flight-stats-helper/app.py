@@ -11,6 +11,14 @@ from openpyxl import Workbook, load_workbook
 init()
 
 EXCEL_DATE_FORMAT = 'yyyy"年"m"月"d"日"'
+QUERY_TYPE_OPTIONS = {
+    "1": ("飞行经历", 8),
+    "2": ("左座经历", 11),
+}
+INPUT_MODE_OPTIONS = {
+    "1": "读取Excel文件",
+    "2": "直接粘贴数据",
+}
 
 
 def c_info(text):
@@ -210,15 +218,46 @@ def parse_excel_file(filepath: str) -> tuple:
     return records, errors
 
 
-def select_query_type() -> tuple:
-    """选择查询类型，返回(经历名称, 列索引)"""
+def select_query_type(current_query=None):
+    """选择查询类型，返回(经历名称, 列索引)；输入q返回None"""
     print(c_hint("\n请选择查询类型:"))
     print("1. 飞行经历")
     print("2. 左座经历")
-    choice = input(c_hint("请选择(1/2): ")).strip()
-    if choice == '2':
-        return "左座经历", 11
-    return "飞行经历", 8
+    prompt = "请选择(1/2"
+    if current_query:
+        prompt += f"，回车沿用当前[{current_query[0]}]"
+    prompt += "，q退出): "
+
+    while True:
+        choice = input(c_hint(prompt)).strip().lower()
+        if not choice and current_query:
+            return current_query
+        if choice == "q":
+            return None
+        if choice in QUERY_TYPE_OPTIONS:
+            return QUERY_TYPE_OPTIONS[choice]
+        print(c_warn("无效选择，请重新输入"))
+
+
+def select_input_mode(current_mode=None):
+    """选择输入方式，返回1或2；输入q返回None"""
+    print(c_hint("\n请选择输入方式:"))
+    print("1. 读取Excel文件")
+    print("2. 直接粘贴数据")
+    prompt = "请选择(1/2"
+    if current_mode:
+        prompt += f"，回车沿用当前[{INPUT_MODE_OPTIONS[current_mode]}]"
+    prompt += "，q退出): "
+
+    while True:
+        choice = input(c_hint(prompt)).strip().lower()
+        if not choice and current_mode:
+            return current_mode
+        if choice == "q":
+            return None
+        if choice in INPUT_MODE_OPTIONS:
+            return choice
+        print(c_warn("无效选择，请重新输入"))
 
 
 def write_to_excel(
@@ -368,38 +407,84 @@ def extract_flight_data(page, exp_col_index: int, exp_label: str):
         return None
 
 
-def main():
-    print(c_info("飞行经历/左座经历起落数查询助手 - 批量模式（统信浏览器版本）"))
-    
-    # 启动浏览器
-    print(c_info("正在启动浏览器..."))
-    pw = sync_playwright().start()
-    browser = pw.chromium.launch(headless=False)
-    context = browser.new_context()
-    context.set_default_timeout(0)
-    page = context.new_page()
-    
+def create_output_file(records, exp_label: str) -> str:
+    """为粘贴模式创建新的Excel输出文件"""
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    output_file = f"{exp_label}查询结果_{timestamp}.xlsx"
+
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["员工号", "姓名", "起始时间", "截止时间", exp_label, "起落总数"])
+
+    for i, record in enumerate(records, start=2):
+        ws.cell(row=i, column=1, value=record["员工号"])
+        ws.cell(row=i, column=2, value=record.get("姓名", ""))
+        write_excel_date_cell(ws, i, 3, record.get("开始日期值"))
+        write_excel_date_cell(ws, i, 4, record.get("结束日期值"))
+        record["行号"] = i
+
+    wb.save(output_file)
+    wb.close()
+    return output_file
+
+
+def collect_query_batch(exp_label: str, input_mode: str) -> tuple:
+    """根据输入方式收集一轮查询数据，返回(status, records, output_file)"""
+    records = []
+    output_file = None
+
+    if input_mode == "1":
+        filepath = input(c_hint("请输入Excel文件路径(输入q退出当前工具): ")).strip().strip('"').strip("'")
+        if filepath.lower() == "q":
+            return "quit", None, None
+        if not filepath:
+            print(c_warn("未输入文件路径"))
+            return "retry", None, None
+        if not os.path.exists(filepath):
+            print(c_err("文件不存在"))
+            return "retry", None, None
+
+        print(c_info("正在读取Excel文件..."))
+        records, errors = parse_excel_file(filepath)
+        output_file = filepath
+
+        if errors:
+            print(c_err("解析错误:"))
+            for err in errors:
+                print(c_err(f"  {err}"))
+
+        return "ok", records, output_file
+
+    if input_mode == "2":
+        text = read_multiline(c_hint("请粘贴数据(输入ok确认,c取消):"), "ok", "c")
+        if text is None:
+            print(c_warn("已取消本轮输入"))
+            return "retry", None, None
+
+        print(c_info("正在解析数据..."))
+        records, errors = parse_batch_input(text)
+
+        if errors:
+            print(c_err("解析错误:"))
+            for err in errors:
+                print(c_err(err))
+
+        if records:
+            output_file = create_output_file(records, exp_label)
+            print(c_ok(f"已创建输出文件: {output_file}"))
+
+        return "ok", records, output_file
+
+    print(c_err("无效输入方式"))
+    return "retry", None, None
+
+
+def open_flight_record_page(page):
+    """进入飞行经历查询页面并回到初始查询状态"""
     try:
-        # 登录
-        page.goto("https://ieb.csair.com/login")
-        page.wait_for_load_state("networkidle")
-        page.locator("#scanLogin").wait_for()
-        page.locator("#scanLogin").click()
-        print(c_info("请扫码登录..."))
-        page.wait_for_url("**/index/**")
-        page.wait_for_load_state("networkidle")
-        print(c_ok("登录成功"))
-    except Exception as e:
-        print(c_err(f"自动登录失败: {e}"))
-        print(c_warn("请手动完成登录"))
-        input(c_hint("登录完成后按回车继续..."))
-    
-    try:
-        # 导航到飞行经历页面 - 统信浏览器版本
         print(c_info("正在进入飞行经历查询页面..."))
         page.goto("https://ieb.csair.com/index/index")
         page.wait_for_load_state("networkidle")
-        # 统信浏览器的统计应用点击方式
         page.get_by_role("listitem").filter(has_text="统计应用").locator("span").click()
         page.get_by_role("link", name="综合报表").wait_for()
         page.get_by_role("link", name="综合报表").click()
@@ -414,116 +499,29 @@ def main():
         print(c_err(f"自动导航失败: {e}"))
         print(c_warn("请手动进入飞行经历查询页面"))
         input(c_hint("准备好后按回车继续..."))
-    
-    # 选择查询类型
-    exp_label, exp_col_index = select_query_type()
-    print(c_ok(f"当前查询类型: {exp_label}"))
 
-    # 选择输入方式
-    print(c_hint("\n请选择输入方式:"))
-    print("1. 读取Excel文件")
-    print("2. 直接粘贴数据")
-    choice = input(c_hint("请选择(1/2): ")).strip()
-    
-    records = []
-    output_file = None
-    
-    if choice == '1':
-        # Excel文件模式
-        filepath = input(c_hint("请输入Excel文件路径: ")).strip().strip('"').strip("'")
-        
-        if not os.path.exists(filepath):
-            print(c_err("文件不存在"))
-            return
-        
-        print(c_info("正在读取Excel文件..."))
-        records, errors = parse_excel_file(filepath)
-        output_file = filepath
-        
-        if errors:
-            print(c_err("解析错误:"))
-            for err in errors:
-                print(c_err(f"  {err}"))
-    
-    elif choice == '2':
-        # 粘贴数据模式
-        text = read_multiline(c_hint("请粘贴数据(输入ok确认,c取消):"), 'ok', 'c')
-        
-        if text is None:
-            print(c_warn("已取消"))
-            return
-        
-        print(c_info("正在解析数据..."))
-        records, errors = parse_batch_input(text)
-        
-        if errors:
-            print(c_err("解析错误:"))
-            for err in errors:
-                print(c_err(err))
-        
-        # 创建新的Excel文件
-        if records:
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            output_file = f"{exp_label}查询结果_{timestamp}.xlsx"
-            
-            # 创建Excel并写入表头和数据
-            wb = Workbook()
-            ws = wb.active
-            ws.append(["员工号", "姓名", "起始时间", "截止时间", exp_label, "起落总数"])
-            
-            for i, record in enumerate(records, start=2):
-                ws.cell(row=i, column=1, value=record["员工号"])
-                ws.cell(row=i, column=2, value=record.get("姓名", ""))
-                write_excel_date_cell(ws, i, 3, record.get("开始日期值"))
-                write_excel_date_cell(ws, i, 4, record.get("结束日期值"))
-                record["行号"] = i  # 记录行号
-            
-            wb.save(output_file)
-            wb.close()
-            print(c_ok(f"已创建输出文件: {output_file}"))
-    
-    else:
-        print(c_err("无效选择"))
-        return
-    
-    if not records:
-        print(c_err("没有可处理的记录"))
-        return
-    
-    print(c_ok(f"共{len(records)}条有效数据"))
-    for i, r in enumerate(records, 1):
-        name = r.get('姓名', '未知')
-        print(f"{i}. {r['员工号']} {name} {r['开始日期']}~{r['结束日期']}")
-    
-    # 确认开始
-    confirm = input(c_hint("按回车开始查询，输入q退出: ")).strip().lower()
-    if confirm == 'q':
-        return
-    
-    # 批量查询
+
+def run_batch_query(page, records, output_file: str, exp_label: str, exp_col_index: int) -> tuple:
+    """执行一轮批量查询并返回成功/失败数"""
     print(c_ok("开始批量查询"))
     success_count = 0
     fail_count = 0
-    
+
     for i, record in enumerate(records):
-        name = record.get('姓名', '未知')
+        name = record.get("姓名", "未知")
         print(f"{c_info(f'[{i+1}/{len(records)}]')} 查询: {record['员工号']} {name} {record['开始日期']}~{record['结束日期']}")
-        
+
         try:
-            # 查询
             query_flight_record(page, record["员工号"], record["开始日期"], record["结束日期"], clear_first=(i > 0))
-            
-            # 提取数据
             data = extract_flight_data(page, exp_col_index, exp_label)
-            
-            if data and data.get(exp_label) and data.get('起落总数'):
+
+            if data and data.get(exp_label) and data.get("起落总数"):
                 exp_value = data[exp_label]
-                landing_count = data['起落总数']
-                
-                # 实时写入Excel
+                landing_count = data["起落总数"]
+
                 if write_to_excel(
                     output_file,
-                    record['行号'],
+                    record["行号"],
                     exp_value,
                     landing_count,
                     exp_label,
@@ -533,13 +531,13 @@ def main():
                     print(c_ok(f"✓ {exp_label}: {exp_value} | 起落总数: {landing_count} | 已写入Excel"))
                     success_count += 1
                 else:
-                    print(c_err(f"✗ 查询成功但写入失败"))
+                    print(c_err("✗ 查询成功但写入失败"))
                     fail_count += 1
             else:
-                print(c_warn(f"✗ 未查询到数据"))
+                print(c_warn("✗ 未查询到数据"))
                 write_to_excel(
                     output_file,
-                    record['行号'],
+                    record["行号"],
                     "无数据",
                     "无数据",
                     exp_label,
@@ -547,12 +545,12 @@ def main():
                     record.get("结束日期值"),
                 )
                 fail_count += 1
-                
+
         except Exception as e:
             print(c_err(f"✗ 失败: {e}"))
             write_to_excel(
                 output_file,
-                record['行号'],
+                record["行号"],
                 "查询失败",
                 "查询失败",
                 exp_label,
@@ -560,13 +558,131 @@ def main():
                 record.get("结束日期值"),
             )
             fail_count += 1
+
+    return success_count, fail_count
+
+
+def ask_next_action(prompt: str) -> str:
+    """批次结束后的下一步动作：继续/切换输入方式/切换查询类型/退出"""
+    action = input(c_hint(prompt)).strip().lower()
+    if action in {"", "m", "t", "q"}:
+        return action
+    print(c_warn("未识别输入，默认继续当前模式"))
+    return ""
+
+
+def main():
+    print(c_info("飞行经历/左座经历起落数查询助手 - 批量模式（统信浏览器版本）"))
     
-    # 完成
-    print(c_ok(f"\n批量查询完成！成功: {success_count}, 失败: {fail_count}"))
-    print(c_ok(f"结果已保存到: {os.path.abspath(output_file)}"))
-    print(c_info("\n浏览器保持打开状态，可以手动查看结果"))
-    print(c_hint("按回车关闭程序..."))
-    input()
+    # 启动浏览器
+    print(c_info("正在启动浏览器..."))
+    pw = sync_playwright().start()
+    browser = pw.chromium.launch(headless=False)
+    context = browser.new_context()
+    context.set_default_timeout(0)
+    page = context.new_page()
+    
+    try:
+        try:
+            # 登录
+            page.goto("https://ieb.csair.com/login")
+            page.wait_for_load_state("networkidle")
+            page.locator("#scanLogin").wait_for()
+            page.locator("#scanLogin").click()
+            print(c_info("请扫码登录..."))
+            page.wait_for_url("**/index/**")
+            page.wait_for_load_state("networkidle")
+            print(c_ok("登录成功"))
+        except Exception as e:
+            print(c_err(f"自动登录失败: {e}"))
+            print(c_warn("请手动完成登录"))
+            input(c_hint("登录完成后按回车继续..."))
+        
+        current_query = select_query_type()
+        if current_query is None:
+            return
+
+        current_input_mode = select_input_mode()
+        if current_input_mode is None:
+            return
+
+        while True:
+            exp_label, exp_col_index = current_query
+            print(c_ok(f"\n当前查询类型: {exp_label}"))
+            print(c_ok(f"当前输入方式: {INPUT_MODE_OPTIONS[current_input_mode]}"))
+
+            status, records, output_file = collect_query_batch(exp_label, current_input_mode)
+
+            if status == "quit":
+                return
+
+            if status != "ok" or not records:
+                if status == "ok":
+                    print(c_err("没有可处理的记录"))
+
+                action = ask_next_action("按回车回到当前输入区，输入m切换输入方式，输入t切换查询类型，输入q退出: ")
+                if action == "q":
+                    return
+                if action == "t":
+                    current_query = select_query_type(current_query)
+                    if current_query is None:
+                        return
+                if action == "m":
+                    current_input_mode = select_input_mode(current_input_mode)
+                    if current_input_mode is None:
+                        return
+                continue
+
+            print(c_ok(f"共{len(records)}条有效数据"))
+            for i, r in enumerate(records, 1):
+                name = r.get("姓名", "未知")
+                print(f"{i}. {r['员工号']} {name} {r['开始日期']}~{r['结束日期']}")
+
+            confirm = ask_next_action("按回车开始查询，输入m切换输入方式，输入t切换查询类型，输入q退出: ")
+            if confirm == "q":
+                return
+            if confirm == "t":
+                current_query = select_query_type(current_query)
+                if current_query is None:
+                    return
+                continue
+            if confirm == "m":
+                current_input_mode = select_input_mode(current_input_mode)
+                if current_input_mode is None:
+                    return
+                continue
+
+            open_flight_record_page(page)
+            success_count, fail_count = run_batch_query(page, records, output_file, exp_label, exp_col_index)
+
+            print(c_ok(f"\n批量查询完成！成功: {success_count}, 失败: {fail_count}"))
+            print(c_ok(f"结果已保存到: {os.path.abspath(output_file)}"))
+            print(c_info("\n浏览器保持打开状态，可以手动查看结果"))
+
+            action = ask_next_action("按回车继续当前输入方式查询下一批，输入m切换输入方式，输入t切换查询类型，输入q退出程序: ")
+            if action == "q":
+                return
+            if action == "t":
+                current_query = select_query_type(current_query)
+                if current_query is None:
+                    return
+            if action == "m":
+                current_input_mode = select_input_mode(current_input_mode)
+                if current_input_mode is None:
+                    return
+    finally:
+        try:
+            context.close()
+        except Exception:
+            pass
+        try:
+            browser.close()
+        except Exception:
+            pass
+        try:
+            pw.stop()
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":
