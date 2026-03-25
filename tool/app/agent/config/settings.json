@@ -1,0 +1,34 @@
+{
+  "llm": {
+    "provider": "deepseek",
+    "base_url": "https://api.deepseek.com",
+    "api_key": "your-api-key",
+    "model": "deepseek-reasoner",
+    "temperature": 0.1,
+    "max_tokens": 1800,
+    "timeout_seconds": 120,
+    "show_reasoning_stream": true,
+    "show_answer_stream": false
+  },
+  "browser": {
+    "headless": false,
+    "executable_path": "",
+    "slow_mo_ms": 0,
+    "action_timeout_ms": 120000
+  },
+  "agent": {
+    "ask_before_execute": false,
+    "stop_on_conflict": false,
+    "report_dir": "runs"
+  },
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8765
+  },
+  "skills": {
+    "crew_lookup": {
+      "enabled": true,
+      "excel_path": "template/机组花名册.xlsx"
+    }
+  }
+}

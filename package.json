@@ -1,0 +1,14 @@
+{
+  "name": "777f",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:smoke": "vitest run tests/smoke",
+    "test:tool": "vitest run tests/tool"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.0",
+    "xlsx-js-style": "^1.2.0"
+  }
+}
