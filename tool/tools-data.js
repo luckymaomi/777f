@@ -50,6 +50,7 @@ const tools = [
             { name: '航线班次统计', desc: '根据排班表统计每人各航线班次', entry: 'crew-flight-stats' },
             { name: '重点人员标注', desc: '根据重点人员表对审班表进行颜色标注，支持多类别标记', entry: 'focus-crew' },
             { name: '提取员工号', desc: '从混杂文本中提取6位数字员工号，自动去重排序，支持一键复制', entry: 'crew-extract-id' },
+            { name: '换季学习抽风查询助手（测试）', desc: 'Python脚本，登录培训系统后批量查询换季学习记录和培训课时，并导出 Excel 核对结果。', entry: 'seasonal-learning-check-test' },
             { name: 'agent', desc: '人工智能代理（测试），聊天式智能锁班，可实时查看思考过程与执行状态', entry: 'agent' },
         ]
     }
