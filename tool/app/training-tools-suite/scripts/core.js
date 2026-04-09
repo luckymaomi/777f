@@ -6,7 +6,6 @@
       ruleType: "基准月",
       validityValue: 24,
       validityUnit: "日历月",
-      protectionDays: 0,
       baseMonthFlex: 1,
       rounding: "月底",
       enabled: true,
@@ -15,14 +14,13 @@
     {
       canonical: "危险品",
       aliases: ["危险品", "DGET-危险品培训"],
-      ruleType: "90天保护",
+      ruleType: "3个月窗口（截止到前一日）",
       validityValue: 2,
       validityUnit: "年",
-      protectionDays: 90,
       baseMonthFlex: 0,
       rounding: "当日",
       enabled: true,
-      note: "到期前 90 天内复训沿用原到期锚点"
+      note: "到期前 3 个日历月内复训沿用原到期锚点，但必须在失效前 1 日前完成"
     },
     {
       canonical: "航空安保",
@@ -30,11 +28,10 @@
       ruleType: "最新日期",
       validityValue: 24,
       validityUnit: "日历月",
-      protectionDays: 0,
       baseMonthFlex: 0,
       rounding: "月底",
       enabled: true,
-      note: "按最新培训结束日期重算"
+      note: "按最新培训开始日期重算"
     },
     {
       canonical: "疲劳管理",
@@ -42,11 +39,10 @@
       ruleType: "最新日期",
       validityValue: 24,
       validityUnit: "日历月",
-      protectionDays: 0,
       baseMonthFlex: 0,
       rounding: "月底",
       enabled: true,
-      note: "按最新培训结束日期重算"
+      note: "按最新培训开始日期重算"
     },
     {
       canonical: "飞行作风",
@@ -54,35 +50,32 @@
       ruleType: "最新日期",
       validityValue: 24,
       validityUnit: "日历月",
-      protectionDays: 0,
       baseMonthFlex: 0,
       rounding: "月底",
       enabled: true,
-      note: "按最新培训结束日期重算"
+      note: "按最新培训开始日期重算"
     },
     {
       canonical: "英语能力",
       aliases: ["英语能力", "LG_STUDY-英语语言学习/考试"],
-      ruleType: "90天保护",
+      ruleType: "3个月窗口",
       validityValue: 3,
       validityUnit: "年",
-      protectionDays: 90,
       baseMonthFlex: 0,
       rounding: "当日",
       enabled: true,
-      note: "ICAO4 到期前 90 天内复训沿用原到期锚点"
+      note: "ICAO4：到期前 3 个日历月内考试沿用原到期锚点，窗口含到期日"
     },
     {
       canonical: "汉语能力",
       aliases: ["汉语能力", "LG_STUDY-汉语语言学习/考试"],
-      ruleType: "90天保护",
+      ruleType: "3个月窗口",
       validityValue: 6,
       validityUnit: "年",
-      protectionDays: 90,
       baseMonthFlex: 0,
       rounding: "当日",
       enabled: true,
-      note: "ICAO5 到期前 90 天内复训沿用原到期锚点"
+      note: "ICAO5：到期前 3 个日历月内考试沿用原到期锚点，窗口含到期日"
     }
   ];
 
@@ -91,7 +84,6 @@
     "规则类型",
     "有效期数值",
     "有效期单位",
-    "保护期天数",
     "基准月浮动月数",
     "到期取整方式",
     "是否启用"
@@ -101,6 +93,7 @@
     "员工号",
     "姓名",
     "项目名称",
+    "培训开始日期",
     "培训结束日期",
     "培训信息是否录入"
   ];
@@ -267,6 +260,51 @@
     return { windowStart, windowEnd, baseMonth };
   }
 
+  function shiftDays(value, days) {
+    const shifted = cloneDate(value);
+    shifted.setDate(shifted.getDate() + days);
+    return shifted;
+  }
+
+  function isThreeMonthWindowRule(rule) {
+    const ruleType = normalizeText(rule.ruleType);
+    return ruleType === "3个月窗口（截止到前一日）" || ruleType === "3个月窗口";
+  }
+
+  function resolveWindowPolicy(rule) {
+    const ruleType = normalizeText(rule.ruleType);
+
+    if (ruleType === "3个月窗口（截止到前一日）") {
+      return {
+        unit: "month",
+        amount: 3,
+        endOffsetDays: -1,
+        tag: "3个月窗口（截止到前一日）",
+        detailLabel: "3个月窗口"
+      };
+    }
+
+    if (ruleType === "3个月窗口") {
+      return {
+        unit: "month",
+        amount: 3,
+        endOffsetDays: 0,
+        tag: "3个月窗口",
+        detailLabel: "3个月窗口"
+      };
+    }
+
+    return null;
+  }
+
+  function buildWindowRange(oldExpiry, windowPolicy) {
+    const windowStart = windowPolicy.unit === "month"
+      ? addMonths(oldExpiry, -windowPolicy.amount)
+      : shiftDays(oldExpiry, -windowPolicy.amount);
+    const windowEnd = shiftDays(oldExpiry, windowPolicy.endOffsetDays);
+    return { windowStart, windowEnd };
+  }
+
   function getWindowInfo(rule, oldExpiry) {
     const ruleType = normalizeText(rule.ruleType);
     if (!oldExpiry) {
@@ -290,15 +328,15 @@
       };
     }
 
-    if (ruleType === "90天保护") {
-      const protectionStart = cloneDate(oldExpiry);
-      protectionStart.setDate(protectionStart.getDate() - rule.protectionDays);
+    const windowPolicy = resolveWindowPolicy(rule);
+    if (windowPolicy) {
+      const { windowStart, windowEnd } = buildWindowRange(oldExpiry, windowPolicy);
       return {
         hasWindow: true,
-        windowStart: protectionStart,
-        windowEnd: oldExpiry,
-        tag: `${rule.protectionDays} 天窗口`,
-        detail: `旧截止锚点为 ${formatDate(oldExpiry)}，窗口为 ${formatDate(protectionStart)} 至 ${formatDate(oldExpiry)}。`
+        windowStart,
+        windowEnd,
+        tag: windowPolicy.tag,
+        detail: `旧截止锚点为 ${formatDate(oldExpiry)}，${windowPolicy.detailLabel}为 ${formatDate(windowStart)} 至 ${formatDate(windowEnd)}。`
       };
     }
 
@@ -307,7 +345,7 @@
       windowStart: null,
       windowEnd: null,
       tag: "无窗口",
-      detail: "该项目无窗口期，只按最新培训日期直接重算。"
+      detail: "该项目无窗口期，只按最新培训开始日期直接重算。"
     };
   }
 
@@ -316,19 +354,20 @@
 
     if (ruleType === "最新日期") {
       const newExpiry = addValidity(trainingDate, rule);
-      return { newExpiry, reason: `无窗口期，按本次培训日期直接重算到 ${formatDate(newExpiry)}。` };
+      return { newExpiry, reason: `无窗口期，按本次培训开始日期直接重算到 ${formatDate(newExpiry)}。` };
     }
 
-    if (ruleType === "90天保护") {
+    const windowPolicy = resolveWindowPolicy(rule);
+    if (windowPolicy) {
       if (oldExpiry) {
         const windowInfo = getWindowInfo(rule, oldExpiry);
         if (trainingDate >= windowInfo.windowStart && trainingDate <= windowInfo.windowEnd) {
           const newExpiry = addValidity(oldExpiry, rule);
-          return { newExpiry, reason: `命中到期前 ${rule.protectionDays} 天窗口，沿用旧截止锚点顺延到 ${formatDate(newExpiry)}。` };
+          return { newExpiry, reason: `命中${windowInfo.tag}，沿用旧截止锚点顺延到 ${formatDate(newExpiry)}。` };
         }
       }
       const newExpiry = addValidity(trainingDate, rule);
-      return { newExpiry, reason: `未命中 ${rule.protectionDays} 天窗口，按本次培训日期重算到 ${formatDate(newExpiry)}。` };
+      return { newExpiry, reason: `未命中${windowPolicy.detailLabel}，按本次培训开始日期重算到 ${formatDate(newExpiry)}。` };
     }
 
     if (ruleType === "基准月") {
@@ -357,7 +396,13 @@
   function formatWindowText(rule) {
     const ruleType = normalizeText(rule.ruleType);
     if (ruleType === "基准月") return `基准月前后 ${rule.baseMonthFlex} 个月`;
-    if (ruleType === "90天保护") return `到期前 ${rule.protectionDays} 天`;
+    const windowPolicy = resolveWindowPolicy(rule);
+    if (windowPolicy) {
+      if (windowPolicy.unit === "month") {
+        return windowPolicy.endOffsetDays < 0 ? "到期前 3 个月（截止到前一日）" : "到期前 3 个月（含到期日）";
+      }
+      return `到期前 ${windowPolicy.amount} 天`;
+    }
     return "无窗口";
   }
 
@@ -546,7 +591,6 @@
       ruleType: normalizeText(row["规则类型"]),
       validityValue: normalizeNumberLike(row["有效期数值"]),
       validityUnit: normalizeText(row["有效期单位"]),
-      protectionDays: normalizeNumberLike(row["保护期天数"]),
       baseMonthFlex: normalizeNumberLike(row["基准月浮动月数"]),
       rounding: normalizeText(row["到期取整方式"]),
       enabled: normalizeYes(row["是否启用"]),
@@ -603,11 +647,11 @@
   }
 
   function buildRuleTemplateRows() {
-    return [["项目名称", "规则类型", "有效期数值", "有效期单位", "保护期天数", "基准月浮动月数", "到期取整方式", "是否启用"], ...DEFAULT_RULES.map((rule) => [rule.canonical, rule.ruleType, rule.validityValue, rule.validityUnit, rule.protectionDays, rule.baseMonthFlex, rule.rounding, rule.enabled ? "是" : "否"])];
+    return [["项目名称", "规则类型", "有效期数值", "有效期单位", "基准月浮动月数", "到期取整方式", "是否启用"], ...DEFAULT_RULES.map((rule) => [rule.canonical, rule.ruleType, rule.validityValue, rule.validityUnit, rule.baseMonthFlex, rule.rounding, rule.enabled ? "是" : "否"])];
   }
 
   function buildTrainingTemplateRows() {
-    return [["员工号", "姓名", "项目名称", "培训结束日期", "培训信息是否录入"], [123456, "这里填入姓名", "应急训练", "2026/01/10", "是"], [123456, "这里填入姓名", "危险品", "2026/03/15", "否"], ["", "", "", "", ""]];
+    return [["员工号", "姓名", "项目名称", "培训开始日期", "培训结束日期", "培训信息是否录入"], [123456, "这里填入姓名", "应急训练", "2026/01/08", "2026/01/10", "是"], [123456, "这里填入姓名", "危险品", "2026/03/13", "2026/03/15", "否"], ["", "", "", "", "", ""]];
   }
 
   function buildValidityTemplateRows() {
@@ -617,8 +661,8 @@
   function exportTrainingTemplate() {
     const workbook = window.XLSX.utils.book_new();
     window.XLSX.utils.book_append_sheet(workbook, buildSheet(buildRuleTemplateRows()), "规则表");
-    window.XLSX.utils.book_append_sheet(workbook, buildSheet(buildTrainingTemplateRows(), { dateHeaders: ["培训结束日期"] }), "培训表");
-    window.XLSX.utils.book_append_sheet(workbook, buildSheet([["工作簿", "工作表", "字段", "建议格式", "说明"], ["培训表模板", "规则表", "项目名称 / 规则类型 / 有效期数值 / 有效期单位 / 保护期天数 / 基准月浮动月数 / 到期取整方式 / 是否启用", "必填字段", "规则表至少保留这 8 列，列名建议直接沿用模板"], ["培训表模板", "规则表", "有效期数值 / 保护期天数 / 基准月浮动月数", "数值", "例如 24、2、3、6、90、1，不要设成日期格式"], ["培训表模板", "培训表", "员工号 / 姓名 / 项目名称 / 培训结束日期 / 培训信息是否录入", "必填字段", "培训表至少保留这 5 列，其他业务列可自行加在后面"], ["培训表模板", "培训表", "培训结束日期", "Excel 日期或文本 yyyy/mm/dd、yyyy-mm-dd", "这是参与有效期计算的日期；导出结果会写成 Excel 日期单元格，默认显示 yyyy/mm/dd"], ["培训表模板", "培训表", "培训信息是否录入", "文本", "只有精确为“是”的记录才参与有效期更新"], ["培训表模板", "培训表", "项目名称", "文本", "建议直接复用规则表里的项目名称"]]), "填写说明");
+    window.XLSX.utils.book_append_sheet(workbook, buildSheet(buildTrainingTemplateRows(), { dateHeaders: ["培训开始日期", "培训结束日期"] }), "培训表");
+    window.XLSX.utils.book_append_sheet(workbook, buildSheet([["工作簿", "工作表", "字段", "建议格式", "说明"], ["培训表模板", "规则表", "项目名称 / 规则类型 / 有效期数值 / 有效期单位 / 基准月浮动月数 / 到期取整方式 / 是否启用", "必填字段", "规则表至少保留这 7 列，列名建议直接沿用模板"], ["培训表模板", "规则表", "有效期数值 / 基准月浮动月数", "数值", "例如 24、3、6、1，不要设成日期格式"], ["培训表模板", "培训表", "员工号 / 姓名 / 项目名称 / 培训开始日期 / 培训结束日期 / 培训信息是否录入", "必填字段", "培训表至少保留这 6 列，其他业务列可自行加在后面"], ["培训表模板", "培训表", "培训开始日期 / 培训结束日期", "Excel 日期或文本 yyyy/mm/dd、yyyy-mm-dd", "有效期更新按培训开始日期计算；导出结果会写成 Excel 日期单元格，默认显示 yyyy/mm/dd"], ["培训表模板", "培训表", "培训信息是否录入", "文本", "只有精确为“是”的记录才参与有效期更新"], ["培训表模板", "培训表", "项目名称", "文本", "建议直接复用规则表里的项目名称"]]), "填写说明");
     window.XLSX.writeFile(workbook, "培训表模板_含规则表.xlsx");
   }
 
@@ -654,6 +698,7 @@
     formatRuleDuration,
     formatWindowText,
     getDefaultRuleMap,
+    isThreeMonthWindowRule,
     getWindowInfo,
     isNullLikeText,
     makeDate,

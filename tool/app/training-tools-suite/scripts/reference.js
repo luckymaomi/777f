@@ -18,12 +18,14 @@
 
     let resultType = "首次/无旧值";
     if (oldExpiry) {
-      if (trainingDate > oldExpiry) {
-        resultType = "超期";
-      } else if (windowInfo.hasWindow && trainingDate >= windowInfo.windowStart && trainingDate <= windowInfo.windowEnd) {
+      if (windowInfo.hasWindow && trainingDate >= windowInfo.windowStart && trainingDate <= windowInfo.windowEnd) {
         resultType = "命中窗口";
+      } else if (windowInfo.hasWindow && trainingDate > windowInfo.windowEnd) {
+        resultType = "超期";
       } else if (windowInfo.hasWindow) {
         resultType = "提前/窗口外";
+      } else if (trainingDate > oldExpiry) {
+        resultType = "超期";
       } else {
         resultType = "无窗口";
       }
@@ -44,7 +46,7 @@
     return [
       {
         title: "基准月类：应急训练",
-        intro: "窗口内保留的是基准月，不是旧有效期本身。命中窗口就顺延到下一轮；不在窗口内就用本次培训月份重建基准月。",
+        intro: "窗口内保留的是基准月，不是旧有效期本身。命中窗口就顺延到下一轮；不在窗口内就用本次培训开始月份重建基准月。",
         rows: [
           buildExample("应急训练", "首次培训", "2000-01-01", ""),
           buildExample("应急训练", "窗口起点复训", "2001-12-01", "2002-02-28"),
@@ -55,22 +57,31 @@
         ]
       },
       {
-        title: "90天保护类：危险品 / 英语能力 / 汉语能力",
-        intro: "命中窗口时保留的是旧截止锚点，然后继续顺延到下一轮；提前太多或已经过期，都按本次培训日期重新计算。",
+        title: "3个月窗口类：危险品",
+        intro: "危险品按“失效日前 3 个日历月”打开窗口，但必须在失效前 1 日前完成。命中窗口时保留的是旧截止锚点，超期后按本次培训开始日期重新计算。",
         rows: [
           buildExample("危险品", "危险品首次培训", "2000-01-01", ""),
-          buildExample("危险品", "危险品窗口起点复训", "2001-10-03", "2002-01-01"),
-          buildExample("危险品", "危险品窗口中间复训", "2001-11-15", "2002-01-01"),
-          buildExample("危险品", "危险品超期后复训", "2002-02-01", "2002-01-01"),
-          buildExample("英语能力", "英语能力窗口内复训", "2002-11-01", "2003-01-01"),
-          buildExample("英语能力", "英语能力提前太多", "2002-08-01", "2003-01-01"),
-          buildExample("汉语能力", "汉语能力窗口内复训", "2005-12-15", "2006-01-01"),
-          buildExample("汉语能力", "汉语能力超期后复训", "2006-02-20", "2006-01-01")
+          buildExample("危险品", "危险品窗口起点复训", "2027-03-15", "2027-06-15"),
+          buildExample("危险品", "危险品窗口终点复训", "2027-06-14", "2027-06-15"),
+          buildExample("危险品", "危险品失效日当天补训", "2027-06-15", "2027-06-15"),
+          buildExample("危险品", "危险品提前太多", "2027-03-14", "2027-06-15")
+        ]
+      },
+      {
+        title: "3个月窗口类：英语能力 / 汉语能力",
+        intro: "英语能力按 ICAO4 管理，窗口内续考后顺延 3 年；汉语能力按 ICAO5 管理，窗口内续考后顺延 6 年。两者都从失效日前 3 个日历月开始，且窗口包含失效日当天。",
+        rows: [
+          buildExample("英语能力", "英语能力（ICAO4）窗口起点续考", "2027-03-15", "2027-06-15"),
+          buildExample("英语能力", "英语能力（ICAO4）失效日当天续考", "2027-06-15", "2027-06-15"),
+          buildExample("英语能力", "英语能力提前太多", "2027-03-14", "2027-06-15"),
+          buildExample("汉语能力", "汉语能力（ICAO5）窗口内续考", "2027-05-20", "2027-06-15"),
+          buildExample("汉语能力", "汉语能力（ICAO5）失效日当天续考", "2027-06-15", "2027-06-15"),
+          buildExample("汉语能力", "汉语能力（ICAO5）超期后续考", "2027-06-16", "2027-06-15")
         ]
       },
       {
         title: "最新日期类：航空安保 / 疲劳管理 / 飞行作风",
-        intro: "这类项目没有窗口期，也没有保护锚点。谁是最新培训日期，就按谁重算；因此速查时重点看“本次培训日期 + 对应有效期”。",
+        intro: "这类项目没有窗口期，也没有保护锚点。谁是最新培训开始日期，就按谁重算；因此速查时重点看“本次培训开始日期 + 对应有效期”。",
         rows: [
           buildExample("航空安保", "航空安保首次培训", "2000-01-01", ""),
           buildExample("航空安保", "航空安保有效期内复训", "2001-12-20", "2002-01-31"),
@@ -121,7 +132,7 @@
                 <th>项目</th>
                 <th>场景</th>
                 <th>旧有效期</th>
-                <th>培训日期</th>
+                <th>培训开始日期</th>
                 <th>判断</th>
                 <th>新有效期</th>
                 <th>说明</th>

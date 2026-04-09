@@ -56,10 +56,10 @@ function runComputeExpiryCases(failures) {
     { project: "应急训练", oldExpiry: "2002-02-28", trainingDate: "2001-12-01", expected: "2004-02-29" },
     { project: "应急训练", oldExpiry: "2002-02-28", trainingDate: "2001-11-30", expected: "2003-12-31" },
     { project: "危险品", oldExpiry: "", trainingDate: "2000-01-01", expected: "2002-01-01" },
-    { project: "危险品", oldExpiry: "2002-01-01", trainingDate: "2001-11-15", expected: "2004-01-01" },
-    { project: "危险品", oldExpiry: "2002-01-01", trainingDate: "2002-02-01", expected: "2004-02-01" },
-    { project: "英语能力", oldExpiry: "2003-01-01", trainingDate: "2002-11-01", expected: "2006-01-01" },
-    { project: "汉语能力", oldExpiry: "2006-01-01", trainingDate: "2005-11-20", expected: "2012-01-01" },
+    { project: "危险品", oldExpiry: "2027-06-15", trainingDate: "2027-03-15", expected: "2029-06-15" },
+    { project: "危险品", oldExpiry: "2027-06-15", trainingDate: "2027-06-16", expected: "2029-06-16" },
+    { project: "英语能力", oldExpiry: "2027-06-15", trainingDate: "2027-06-15", expected: "2030-06-15" },
+    { project: "汉语能力", oldExpiry: "2027-06-15", trainingDate: "2027-05-20", expected: "2033-06-15" },
     { project: "航空安保", oldExpiry: "", trainingDate: "2000-01-01", expected: "2002-01-31" },
     { project: "航空安保", oldExpiry: "2002-01-31", trainingDate: "2002-02-01", expected: "2004-02-29" },
     { project: "疲劳管理", oldExpiry: "2002-01-31", trainingDate: "2001-08-05", expected: "2003-08-31" },
@@ -76,9 +76,10 @@ function runComputeExpiryCases(failures) {
 function runUpdateJudgementCases(failures) {
   const cases = [
     { project: "应急训练", oldExpiry: "", trainingDate: "2024-01-10", expected: "首次无旧值" },
-    { project: "危险品", oldExpiry: "2026-04-10", trainingDate: "2026-03-01", expected: "命中窗口" },
-    { project: "危险品", oldExpiry: "2026-04-10", trainingDate: "2025-12-01", expected: "提前窗口外" },
-    { project: "危险品", oldExpiry: "2026-04-10", trainingDate: "2026-05-01", expected: "超期" },
+    { project: "危险品", oldExpiry: "2027-06-15", trainingDate: "2027-03-15", expected: "命中窗口" },
+    { project: "危险品", oldExpiry: "2027-06-15", trainingDate: "2027-03-14", expected: "提前窗口外" },
+    { project: "危险品", oldExpiry: "2027-06-15", trainingDate: "2027-06-15", expected: "超期" },
+    { project: "英语能力", oldExpiry: "2027-06-15", trainingDate: "2027-06-15", expected: "命中窗口" },
     { project: "航空安保", oldExpiry: "2026-04-30", trainingDate: "2026-01-15", expected: "最新日期重算" },
     { project: "航空安保", oldExpiry: "2026-04-30", trainingDate: "2026-05-01", expected: "超期" }
   ];
@@ -108,12 +109,12 @@ function runUpdateOutcomeCases(failures) {
 
 function runScheduleCases(failures) {
   const cases = [
-    { project: "危险品", oldExpiry: "2026-04-10", stageStart: "2026-05-01", stageEnd: "2026-05-31", expected: "已过期" },
-    { project: "危险品", oldExpiry: "2026-04-10", stageStart: "2026-03-15", stageEnd: "2026-03-31", expected: "命中窗口" },
-    { project: "危险品", oldExpiry: "2026-04-10", stageStart: "2025-12-01", stageEnd: "2025-12-31", expected: "有效未到窗口" },
+    { project: "危险品", oldExpiry: "2027-06-15", stageStart: "2027-06-15", stageEnd: "2027-06-30", expected: "已过期" },
+    { project: "危险品", oldExpiry: "2027-06-15", stageStart: "2027-03-15", stageEnd: "2027-03-31", expected: "命中窗口" },
+    { project: "危险品", oldExpiry: "2027-06-15", stageStart: "2027-03-01", stageEnd: "2027-03-14", expected: "有效未到窗口" },
+    { project: "英语能力", oldExpiry: "2027-06-15", stageStart: "2027-06-15", stageEnd: "2027-06-30", expected: "命中窗口" },
     { project: "航空安保", oldExpiry: "2026-04-30", stageStart: "2026-04-01", stageEnd: "2026-04-30", expected: "本阶段到期" },
-    { project: "航空安保", oldExpiry: "2026-04-30", stageStart: "2026-03-01", stageEnd: "2026-03-31", expected: "阶段外未到期" },
-    { project: "航空安保", oldExpiry: "2026-04-30", stageStart: "2026-05-02", stageEnd: "2026-05-31", expected: "已过期" }
+    { project: "航空安保", oldExpiry: "2026-05-01", stageStart: "2026-05-02", stageEnd: "2026-05-31", expected: "已过期" }
   ];
 
   cases.forEach((item, index) => {
@@ -142,7 +143,7 @@ function main() {
     return;
   }
 
-  console.log("规则校验通过：computeExpiry 12 条，更新判断 6 条，更新结果 5 条，预排判断 6 条。");
+  console.log("规则校验通过：computeExpiry 12 条，更新判断 7 条，更新结果 5 条，预排判断 6 条。");
 }
 
 main();

@@ -96,8 +96,8 @@
 
   function sortTrainingRows(rows) {
     return [...rows].sort((left, right) => {
-      const leftDate = tools.parseDate(left["培训结束日期"]);
-      const rightDate = tools.parseDate(right["培训结束日期"]);
+      const leftDate = tools.parseDate(left["培训开始日期"]) || tools.parseDate(left["培训结束日期"]);
+      const rightDate = tools.parseDate(right["培训开始日期"]) || tools.parseDate(right["培训结束日期"]);
       const leftTime = leftDate ? leftDate.getTime() : 0;
       const rightTime = rightDate ? rightDate.getTime() : 0;
       return leftTime - rightTime || left.__rowNumber - right.__rowNumber;
@@ -146,7 +146,7 @@
       const name = tools.normalizeText(row["姓名"]);
       const projectName = tools.normalizeProjectName(row["项目名称"]);
       const infoEntered = tools.normalizeYes(row["培训信息是否录入"]);
-      const endDate = tools.parseDate(row["培训结束日期"]);
+      const startDate = tools.parseDate(row["培训开始日期"]);
 
       if (!infoEntered) {
         skippedRows.push(buildSkippedRow(row, projectName, "培训未录入", "培训信息是否录入不是“是”，本次跳过。"));
@@ -154,8 +154,8 @@
         return;
       }
 
-      if (!endDate) {
-        skippedRows.push(buildSkippedRow(row, projectName, "日期异常", "培训结束日期无法解析。"));
+      if (!startDate) {
+        skippedRows.push(buildSkippedRow(row, projectName, "日期异常", "培训开始日期无法解析。"));
         stats.skipped += 1;
         return;
       }
@@ -186,8 +186,8 @@
       const rawOldExpiry = context.rows[target.rowIndex][projectCol];
       const oldExpiry = tools.parseDate(rawOldExpiry);
       const oldExpiryText = tools.formatDate(oldExpiry) || tools.normalizeText(rawOldExpiry) || "无";
-      const computed = tools.computeExpiry(rule, endDate, oldExpiry);
-      const judgement = tools.classifyUpdateJudgement(rule, endDate, oldExpiry);
+      const computed = tools.computeExpiry(rule, startDate, oldExpiry);
+      const judgement = tools.classifyUpdateJudgement(rule, startDate, oldExpiry);
       const outcome = tools.evaluateUpdateResult(oldExpiry, computed.newExpiry, today);
       const newExpiryText = tools.formatDate(computed.newExpiry);
       const reasonParts = [

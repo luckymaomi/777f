@@ -98,13 +98,15 @@
     return project.recordedInfo.rows
       .map((row) => ({
         row,
+        startDate: Utils.parseDate(Utils.getValueByHeader(row, project.recordedInfo, "培训开始日期")),
         endDate: Utils.parseDate(Utils.getValueByHeader(row, project.recordedInfo, "培训结束日期")),
-        rowMonthKey: Utils.toMonthKey(Utils.getValueByHeader(row, project.recordedInfo, "培训结束日期"))
+        rowMonthKey: Utils.toMonthKey(Utils.getValueByHeader(row, project.recordedInfo, "培训开始日期"))
+          || Utils.toMonthKey(Utils.getValueByHeader(row, project.recordedInfo, "培训结束日期"))
       }))
       .filter((item) => item.rowMonthKey === monthKey)
       .sort((left, right) => {
-        const leftTime = left.endDate ? left.endDate.getTime() : 0;
-        const rightTime = right.endDate ? right.endDate.getTime() : 0;
+        const leftTime = left.startDate ? left.startDate.getTime() : 0;
+        const rightTime = right.startDate ? right.startDate.getTime() : 0;
         return leftTime - rightTime || left.row.rowNumber - right.row.rowNumber;
       });
   }
@@ -153,8 +155,8 @@
           return;
         }
 
-        if (!item.endDate) {
-          skippedRows.push(buildSkippedRow(project.canonical, name, "日期异常", "培训结束日期无法解析。"));
+        if (!item.startDate) {
+          skippedRows.push(buildSkippedRow(project.canonical, name, "日期异常", "培训开始日期无法解析。"));
           skippedCount += 1;
           return;
         }
@@ -169,8 +171,8 @@
         const oldRaw = target.row.cells[project.peopleColumnIndex];
         const oldExpiry = Utils.parseDate(oldRaw);
         const oldExpiryText = Utils.formatDate(oldExpiry) || Utils.normalizeText(oldRaw) || "无";
-        const computed = RuleEngine.computeExpiry(project.rule, item.endDate, oldExpiry);
-        const judgement = RuleEngine.classifyUpdateJudgement(project.rule, item.endDate, oldExpiry);
+        const computed = RuleEngine.computeExpiry(project.rule, item.startDate, oldExpiry);
+        const judgement = RuleEngine.classifyUpdateJudgement(project.rule, item.startDate, oldExpiry);
         const outcome = RuleEngine.evaluateUpdateResult(oldExpiry, computed.newExpiry, today);
         const newExpiryText = Utils.formatDate(computed.newExpiry);
         const reasonParts = [

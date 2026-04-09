@@ -49,6 +49,58 @@
     return { windowStart, windowEnd, baseMonth };
   }
 
+  function shiftDays(value, days) {
+    const shifted = Utils.cloneDate(value);
+    shifted.setDate(shifted.getDate() + days);
+    return shifted;
+  }
+
+  function isThreeMonthWindowRule(rule) {
+    const ruleType = Utils.normalizeText(rule.ruleType);
+    return ruleType === "3个月窗口（截止到前一日）" || ruleType === "3个月窗口";
+  }
+
+  function resolveWindowPolicy(rule) {
+    const ruleType = Utils.normalizeText(rule.ruleType);
+
+    if (ruleType === "3个月窗口（截止到前一日）") {
+      return {
+        unit: "month",
+        amount: 3,
+        endOffsetDays: -1,
+        tag: "3个月窗口（截止到前一日）",
+        detailLabel: "3个月窗口"
+      };
+    }
+
+    if (ruleType === "3个月窗口") {
+      return {
+        unit: "month",
+        amount: 3,
+        endOffsetDays: 0,
+        tag: "3个月窗口",
+        detailLabel: "3个月窗口"
+      };
+    }
+
+    return null;
+  }
+
+  function buildWindowRange(oldExpiry, windowPolicy) {
+    const windowStart = windowPolicy.unit === "month"
+      ? addMonths(oldExpiry, -windowPolicy.amount)
+      : shiftDays(oldExpiry, -windowPolicy.amount);
+    const windowEnd = shiftDays(oldExpiry, windowPolicy.endOffsetDays);
+    return { windowStart, windowEnd };
+  }
+
+  function resolveDueDate(oldExpiry, windowInfo) {
+    if (windowInfo && windowInfo.hasWindow && windowInfo.windowEnd) {
+      return windowInfo.windowEnd;
+    }
+    return oldExpiry;
+  }
+
   function getWindowInfo(rule, oldExpiry) {
     const ruleType = Utils.normalizeText(rule.ruleType);
     if (!oldExpiry) {
@@ -72,15 +124,15 @@
       };
     }
 
-    if (ruleType === "90天保护") {
-      const protectionStart = Utils.cloneDate(oldExpiry);
-      protectionStart.setDate(protectionStart.getDate() - rule.protectionDays);
+    const windowPolicy = resolveWindowPolicy(rule);
+    if (windowPolicy) {
+      const { windowStart, windowEnd } = buildWindowRange(oldExpiry, windowPolicy);
       return {
         hasWindow: true,
-        windowStart: protectionStart,
-        windowEnd: oldExpiry,
-        tag: `${rule.protectionDays} 天保护窗口`,
-        detail: `旧有效期为 ${Utils.formatDate(oldExpiry)}，保护窗口为 ${Utils.formatDate(protectionStart)} 至 ${Utils.formatDate(oldExpiry)}。`
+        windowStart,
+        windowEnd,
+        tag: windowPolicy.tag,
+        detail: `旧有效期为 ${Utils.formatDate(oldExpiry)}，${windowPolicy.detailLabel}为 ${Utils.formatDate(windowStart)} 至 ${Utils.formatDate(windowEnd)}。`
       };
     }
 
@@ -89,7 +141,7 @@
       windowStart: null,
       windowEnd: null,
       tag: "无窗口",
-      detail: "该项目无窗口期，按最新培训日期直接重算。"
+      detail: "该项目无窗口期，按最新培训开始日期直接重算。"
     };
   }
 
@@ -100,18 +152,19 @@
       const newExpiry = addValidity(trainingDate, rule);
       return {
         newExpiry,
-        reason: `无窗口期，按本次培训结束日期重算到 ${Utils.formatDate(newExpiry)}。`
+        reason: `无窗口期，按本次培训开始日期重算到 ${Utils.formatDate(newExpiry)}。`
       };
     }
 
-    if (ruleType === "90天保护") {
+    const windowPolicy = resolveWindowPolicy(rule);
+    if (windowPolicy) {
       if (oldExpiry) {
         const windowInfo = getWindowInfo(rule, oldExpiry);
         if (trainingDate >= windowInfo.windowStart && trainingDate <= windowInfo.windowEnd) {
           const newExpiry = addValidity(oldExpiry, rule);
           return {
             newExpiry,
-            reason: `命中 ${rule.protectionDays} 天保护窗口，沿用旧到期锚点顺延到 ${Utils.formatDate(newExpiry)}。`
+            reason: `命中${windowInfo.tag}，沿用旧到期锚点顺延到 ${Utils.formatDate(newExpiry)}。`
           };
         }
       }
@@ -119,7 +172,7 @@
       const newExpiry = addValidity(trainingDate, rule);
       return {
         newExpiry,
-        reason: `未命中 ${rule.protectionDays} 天保护窗口，按本次培训结束日期重算到 ${Utils.formatDate(newExpiry)}。`
+        reason: `未命中${windowPolicy.detailLabel}，按本次培训开始日期重算到 ${Utils.formatDate(newExpiry)}。`
       };
     }
 
@@ -172,7 +225,7 @@
     if (windowInfo.hasWindow && trainingDate >= windowInfo.windowStart && trainingDate <= windowInfo.windowEnd) {
       return "命中窗口";
     }
-    if (trainingDate > oldExpiry) {
+    if (windowInfo.hasWindow && trainingDate > windowInfo.windowEnd) {
       return "超期";
     }
     return "提前窗口外";
@@ -222,14 +275,15 @@
   }
 
   function describeIgnored(cutoffDate, oldExpiry, windowInfo) {
+    const dueDate = resolveDueDate(oldExpiry, windowInfo);
     if (!windowInfo.hasWindow) {
       return "项目无窗口期，且有效期截止日期未晚于旧有效期，默认忽略。";
     }
     if (cutoffDate < windowInfo.windowStart) {
       return `仍有效，且距离窗口开始还有 ${Utils.daysBetween(windowInfo.windowStart, cutoffDate)} 天。`;
     }
-    if (cutoffDate > oldExpiry) {
-      return "有效期截止日期已晚于旧有效期。";
+    if (cutoffDate > dueDate) {
+      return "有效期截止日期已晚于本轮必须完成日期。";
     }
     return "仍有效，当前日期不属于窗口期。";
   }
@@ -245,12 +299,13 @@
     }
 
     const windowInfo = getWindowInfo(rule, oldExpiry);
-    if (cutoffDate > oldExpiry) {
+    const dueDate = resolveDueDate(oldExpiry, windowInfo);
+    if (cutoffDate > dueDate) {
       return {
         status: "已过期",
         include: true,
         windowInfo,
-        reason: `有效期截止日期已晚于旧有效期。${windowInfo.detail}`
+        reason: `有效期截止日期已晚于本轮必须完成日期。${windowInfo.detail}`
       };
     }
 
@@ -289,15 +344,19 @@
       };
     }
 
-    if (oldExpiry < stageStart || status === "已过期") {
+    const windowInfo = getWindowInfo(rule, oldExpiry);
+    const dueDate = resolveDueDate(oldExpiry, windowInfo);
+
+    if (dueDate < stageStart || status === "已过期") {
       return {
         label: "已过期",
         rank: 50
       };
     }
 
-    if (Number(rule.protectionDays) === 90) {
-      const daysToExpiry = Utils.daysBetween(oldExpiry, stageEnd);
+    const windowPolicy = resolveWindowPolicy(rule);
+    if (windowPolicy && isThreeMonthWindowRule(rule)) {
+      const daysToExpiry = Utils.daysBetween(dueDate, stageEnd);
       if (daysToExpiry <= 30) {
         return {
           label: "30天内到期",
@@ -349,12 +408,13 @@
     }
 
     const windowInfo = getWindowInfo(rule, oldExpiry);
-    if (oldExpiry < stageStart) {
+    const dueDate = resolveDueDate(oldExpiry, windowInfo);
+    if (dueDate < stageStart) {
       return {
         status: "已过期",
         include: true,
         windowInfo,
-        reason: `预排开始日期 ${Utils.formatDate(stageStart)} 已晚于旧有效期 ${Utils.formatDate(oldExpiry)}，该人员已过期，需立即安排并人工确认。`
+        reason: `预排开始日期 ${Utils.formatDate(stageStart)} 已晚于本轮必须完成日期 ${Utils.formatDate(dueDate)}，该人员已过期，需立即安排并人工确认。`
       };
     }
 

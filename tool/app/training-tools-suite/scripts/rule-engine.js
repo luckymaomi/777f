@@ -11,6 +11,13 @@
     return left.getTime() < right.getTime() && !sameDay(left, right);
   }
 
+  function resolveDueDate(oldExpiry, windowInfo) {
+    if (windowInfo && windowInfo.hasWindow && windowInfo.windowEnd) {
+      return windowInfo.windowEnd;
+    }
+    return oldExpiry;
+  }
+
   function createTodayDate() {
     const now = new Date();
     return tools.makeDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
@@ -28,7 +35,7 @@
     if (windowInfo.hasWindow && trainingDate >= windowInfo.windowStart && trainingDate <= windowInfo.windowEnd) {
       return "命中窗口";
     }
-    if (trainingDate > oldExpiry) {
+    if (windowInfo.hasWindow && trainingDate > windowInfo.windowEnd) {
       return "超期";
     }
     return "提前窗口外";
@@ -95,15 +102,18 @@
       };
     }
 
-    if (oldExpiry < stageStart || status === "已过期") {
+    const windowInfo = tools.getWindowInfo(rule, oldExpiry);
+    const dueDate = resolveDueDate(oldExpiry, windowInfo);
+
+    if (dueDate < stageStart || status === "已过期") {
       return {
         label: "已过期",
         rank: 50
       };
     }
 
-    if (Number(rule.protectionDays) === 90) {
-      const daysToExpiry = tools.daysBetween(oldExpiry, stageEnd);
+    if (tools.isThreeMonthWindowRule(rule)) {
+      const daysToExpiry = tools.daysBetween(dueDate, stageEnd);
       if (daysToExpiry <= 30) {
         return {
           label: "30天内到期",
@@ -155,12 +165,13 @@
     }
 
     const windowInfo = tools.getWindowInfo(rule, oldExpiry);
-    if (oldExpiry < stageStart) {
+    const dueDate = resolveDueDate(oldExpiry, windowInfo);
+    if (dueDate < stageStart) {
       return {
         status: "已过期",
         include: true,
         windowInfo,
-        reason: `预排开始日期 ${tools.formatDate(stageStart)} 已晚于旧有效期 ${tools.formatDate(oldExpiry)}，该人员已过期，需要优先处理。`
+        reason: `预排开始日期 ${tools.formatDate(stageStart)} 已晚于本轮必须完成日期 ${tools.formatDate(dueDate)}，该人员已过期，需要优先处理。`
       };
     }
 

@@ -58,7 +58,7 @@ describe("super-training-test merged-sheet flows", () => {
         "应急训练",
         createSheet([
           ["序号", "员工号", "姓名", "项目名称", "培训开始日期", "培训结束日期", "培训信息是否录入", "训练类型", "考试类型", "锁班情况", "教员", "是否参加", "备注", "有效期"],
-          [1, "100001", "甲", "应急训练", Utils.makeDate(2026, 2, 15), Utils.makeDate(2026, 2, 15), "是", "正常复训", "", "已锁", "", "是", "", ""],
+          [1, "100001", "甲", "应急训练", Utils.makeDate(2026, 2, 15), Utils.makeDate(2026, 3, 15), "是", "正常复训", "", "已锁", "", "是", "", ""],
           [2, "100001", "甲", "应急训练", Utils.makeDate(2026, 2, 20), Utils.makeDate(2026, 2, 20), "否", "正常复训", "", "待锁", "", "", "模板备注", ""]
         ])
       ]
@@ -132,5 +132,31 @@ describe("super-training-test merged-sheet flows", () => {
     expect(generatedSheet.G2.v).toBe("否");
     expect(generatedSheet.H2.v).toBe("复训");
     expect(generatedSheet.L2.v).toContain("模板备注");
+  });
+
+  it("updates validity correctly when merged-sheet headers are reordered", () => {
+    const workbook = createWorkbook([
+      [
+        "人员信息表",
+        createSheet([
+          ["姓名", "序号", "应急训练", "员工号"],
+          ["甲", 1, Utils.makeDate(2026, 3, 31), "100001"]
+        ])
+      ],
+      [
+        "应急训练",
+        createSheet([
+          ["备注", "培训信息是否录入", "培训结束日期", "项目名称", "姓名", "培训开始日期", "员工号", "序号", "有效期"],
+          ["", "是", Utils.makeDate(2026, 3, 15), "应急训练", "甲", Utils.makeDate(2026, 2, 15), "100001", 1, ""]
+        ])
+      ]
+    ]);
+
+    const analysis = Scanner.analyzeWorkbook(workbook);
+    const result = Validity.buildValidityUpdate(workbook, analysis, ["应急训练"], "2026-02");
+
+    expect(result.detailRows).toHaveLength(1);
+    expect(result.detailRows[0].result).toBe("已更新");
+    expect(Utils.formatDate(workbook.Sheets["人员信息表"].C2.v)).toBe("2028-03-31");
   });
 });

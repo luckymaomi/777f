@@ -28,14 +28,14 @@ describe("training-tools-suite schedule engine", () => {
     TrainingTools = context.TrainingTools;
   });
 
-  it("uses stage-range screening rules and 90 / 60 / 30 urgency tiers", () => {
+  it("uses stage-range screening rules and three-month-window urgency tiers", () => {
     const ruleWorkbook = buildWorkbook([
       {
         name: "规则表",
         rows: [
-          ["项目名称", "规则类型", "有效期数值", "有效期单位", "保护期天数", "基准月浮动月数", "到期取整方式", "是否启用", "备注"],
-          ["危险品", "90天保护", 2, "年", 90, 0, "当日", "是", ""],
-          ["航空安保", "最新日期", 24, "日历月", 0, 0, "月底", "是", ""]
+          ["项目名称", "规则类型", "有效期数值", "有效期单位", "基准月浮动月数", "到期取整方式", "是否启用", "备注"],
+          ["危险品", "3个月窗口（截止到前一日）", 2, "年", 0, "当日", "是", ""],
+          ["航空安保", "最新日期", 24, "日历月", 0, "月底", "是", ""]
         ]
       }
     ]);
@@ -95,5 +95,54 @@ describe("training-tools-suite schedule engine", () => {
     const rule = TrainingTools.readRuleWorkbook(ruleWorkbook).ruleMap.get("航空安保");
     const workbook = TrainingTools.buildScheduleWorkbook(securityResult, rule);
     expect(workbook.SheetNames).toEqual(["摘要", "已过期", "命中窗口", "本阶段到期", "缺少旧有效期", "未命中窗口"]);
+  });
+
+  it("treats dangerous goods and language exams with the new three-calendar-month stage windows", () => {
+    const ruleWorkbook = buildWorkbook([
+      {
+        name: "规则表",
+        rows: [
+          ["项目名称", "规则类型", "有效期数值", "有效期单位", "基准月浮动月数", "到期取整方式", "是否启用", "备注"],
+          ["危险品", "3个月窗口（截止到前一日）", 2, "年", 0, "当日", "是", ""],
+          ["英语能力", "3个月窗口", 3, "年", 0, "当日", "是", ""]
+        ]
+      }
+    ]);
+
+    const validityWorkbook = buildWorkbook([
+      {
+        name: "有效期表",
+        rows: [
+          ["员工号", "姓名", "危险品", "英语能力"],
+          [3001, "甲", "2027-06-15", "2027-06-15"],
+          [3002, "乙", "2027-06-15", "2027-06-15"],
+          [3003, "丙", "2027-06-15", "2027-06-15"]
+        ]
+      }
+    ]);
+
+    const hazardResult = TrainingTools.buildScheduleResult(
+      ruleWorkbook,
+      validityWorkbook,
+      "危险品",
+      new Date(2027, 5, 15, 12, 0, 0, 0),
+      new Date(2027, 5, 30, 12, 0, 0, 0)
+    );
+
+    expect(hazardResult.stats.expired).toBe(3);
+    expect(hazardResult.stats.windowHits).toBe(0);
+
+    const languageResult = TrainingTools.buildScheduleResult(
+      ruleWorkbook,
+      validityWorkbook,
+      "英语能力",
+      new Date(2027, 5, 15, 12, 0, 0, 0),
+      new Date(2027, 5, 30, 12, 0, 0, 0)
+    );
+
+    expect(languageResult.stats.expired).toBe(0);
+    expect(languageResult.stats.windowHits).toBe(3);
+    expect(languageResult.windowRows.every((row) => row.windowStart === "2027-03-15")).toBe(true);
+    expect(languageResult.windowRows.every((row) => row.windowEnd === "2027-06-15")).toBe(true);
   });
 });

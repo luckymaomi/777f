@@ -30,26 +30,72 @@ describe("super-training-test rule engine", () => {
     expect(result.reason).toContain("基准月窗口");
   });
 
-  it("uses the old expiry anchor inside the 90-day protection window", () => {
+  it("uses the old expiry anchor inside the dangerous-goods three-calendar-month window", () => {
     const rule = Config.PROJECT_RULES.find((item) => item.canonical === "危险品");
-    const trainingDate = Utils.makeDate(2026, 7, 1);
-    const oldExpiry = Utils.makeDate(2026, 8, 27);
+    const trainingDate = Utils.makeDate(2027, 3, 15);
+    const oldExpiry = Utils.makeDate(2027, 6, 15);
 
     const result = RuleEngine.computeExpiry(rule, trainingDate, oldExpiry);
+    const windowInfo = RuleEngine.getWindowInfo(rule, oldExpiry);
 
-    expect(Utils.formatDate(result.newExpiry)).toBe("2028-08-27");
-    expect(result.reason).toContain("90 天保护窗口");
+    expect(Utils.formatDate(windowInfo.windowStart)).toBe("2027-03-15");
+    expect(Utils.formatDate(windowInfo.windowEnd)).toBe("2027-06-14");
+    expect(Utils.formatDate(result.newExpiry)).toBe("2029-06-15");
+    expect(result.reason).toContain("3个月");
   });
 
-  it("recalculates from the current training date outside the 90-day protection window", () => {
+  it("recalculates dangerous-goods expiry from the current training date before the three-month window starts", () => {
     const rule = Config.PROJECT_RULES.find((item) => item.canonical === "危险品");
-    const trainingDate = Utils.makeDate(2026, 3, 15);
-    const oldExpiry = Utils.makeDate(2026, 8, 27);
+    const trainingDate = Utils.makeDate(2027, 3, 14);
+    const oldExpiry = Utils.makeDate(2027, 6, 15);
 
     const result = RuleEngine.computeExpiry(rule, trainingDate, oldExpiry);
 
-    expect(Utils.formatDate(result.newExpiry)).toBe("2028-03-15");
-    expect(result.reason).toContain("90 天保护窗口");
+    expect(Utils.formatDate(result.newExpiry)).toBe("2029-03-14");
+    expect(result.reason).toContain("3个月");
+  });
+
+  it("treats dangerous-goods training on the old expiry date as overdue for update and schedule screening", () => {
+    const rule = Config.PROJECT_RULES.find((item) => item.canonical === "危险品");
+    const oldExpiry = Utils.makeDate(2027, 6, 15);
+    const trainingDate = Utils.makeDate(2027, 6, 15);
+
+    const judgement = RuleEngine.classifyUpdateJudgement(rule, trainingDate, oldExpiry);
+    const stageStatus = RuleEngine.classifyScheduleStageStatus(
+      rule,
+      Utils.makeDate(2027, 6, 15),
+      Utils.makeDate(2027, 6, 30),
+      oldExpiry
+    );
+
+    expect(judgement).toBe("超期");
+    expect(stageStatus.status).toBe("已过期");
+  });
+
+  it("treats language exams as a three-calendar-month window that still includes the expiry date", () => {
+    const rule = Config.PROJECT_RULES.find((item) => item.canonical === "英语能力");
+    const trainingDate = Utils.makeDate(2027, 6, 15);
+    const oldExpiry = Utils.makeDate(2027, 6, 15);
+
+    const result = RuleEngine.computeExpiry(rule, trainingDate, oldExpiry);
+    const windowInfo = RuleEngine.getWindowInfo(rule, oldExpiry);
+    const judgement = RuleEngine.classifyUpdateJudgement(rule, trainingDate, oldExpiry);
+
+    expect(Utils.formatDate(windowInfo.windowStart)).toBe("2027-03-15");
+    expect(Utils.formatDate(windowInfo.windowEnd)).toBe("2027-06-15");
+    expect(Utils.formatDate(result.newExpiry)).toBe("2030-06-15");
+    expect(judgement).toBe("命中窗口");
+  });
+
+  it("keeps Chinese exam renewals on the old anchor for six more years inside the window", () => {
+    const rule = Config.PROJECT_RULES.find((item) => item.canonical === "汉语能力");
+    const trainingDate = Utils.makeDate(2027, 5, 20);
+    const oldExpiry = Utils.makeDate(2027, 6, 15);
+
+    const result = RuleEngine.computeExpiry(rule, trainingDate, oldExpiry);
+
+    expect(Utils.formatDate(result.newExpiry)).toBe("2033-06-15");
+    expect(result.reason).toContain("3个月窗口");
   });
 
   it("marks window projects as schedule candidates when the stage overlaps the window", () => {
@@ -88,7 +134,7 @@ describe("super-training-test rule engine", () => {
     expect(result.include).toBe(true);
   });
 
-  it("classifies 90-day projects into 90 / 60 / 30 day urgency tiers", () => {
+  it("classifies three-month-window projects into 90 / 60 / 30 day urgency tiers", () => {
     const rule = Config.PROJECT_RULES.find((item) => item.canonical === "危险品");
     const oldExpiry = Utils.makeDate(2026, 4, 10);
 

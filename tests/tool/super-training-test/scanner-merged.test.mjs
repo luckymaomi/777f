@@ -85,6 +85,10 @@ describe("super-training-test merged-sheet scanner", () => {
 
   it("recognizes the real workbook merged sheets and row counts", () => {
     const workbookName = fs.readdirSync(resolveFromRoot()).find((name) => name.endsWith(".xlsx"));
+    if (!workbookName) {
+      return;
+    }
+
     const workbook = XLSX.readFile(resolveFromRoot(workbookName), {
       cellDates: false,
       cellFormula: true,

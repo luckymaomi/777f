@@ -95,10 +95,10 @@
   function extractMonthKeys(sheetInfo) {
     const months = new Set();
     sheetInfo.rows.forEach((row) => {
-      const endMonth = Utils.toMonthKey(Utils.getValueByHeader(row, sheetInfo, "培训结束日期"));
       const startMonth = Utils.toMonthKey(Utils.getValueByHeader(row, sheetInfo, "培训开始日期"));
-      if (endMonth) months.add(endMonth);
-      else if (startMonth) months.add(startMonth);
+      const endMonth = Utils.toMonthKey(Utils.getValueByHeader(row, sheetInfo, "培训结束日期"));
+      if (startMonth) months.add(startMonth);
+      else if (endMonth) months.add(endMonth);
     });
     return Utils.sortMonthKeys([...months]);
   }
@@ -182,8 +182,8 @@
     const grouped = new Map();
     pendingInfo.rows.forEach((row) => {
       const monthKey = Utils.toMonthKey(
-        Utils.getValueByHeader(row, pendingInfo, "培训结束日期")
-        || Utils.getValueByHeader(row, pendingInfo, "培训开始日期")
+        Utils.getValueByHeader(row, pendingInfo, "培训开始日期")
+        || Utils.getValueByHeader(row, pendingInfo, "培训结束日期")
       );
       if (!monthKey) return;
       const bucket = grouped.get(monthKey) || [];
@@ -203,7 +203,7 @@
     pendingInfo.rows.forEach((row) => {
       const startDate = Utils.parseDate(Utils.getValueByHeader(row, pendingInfo, "培训开始日期"));
       const endDate = Utils.parseDate(Utils.getValueByHeader(row, pendingInfo, "培训结束日期"));
-      const monthKey = Utils.toMonthKey(endDate || startDate);
+      const monthKey = Utils.toMonthKey(startDate || endDate);
       if (!monthKey) return;
 
       const key = `${Utils.formatDate(startDate)}|${Utils.formatDate(endDate)}`;

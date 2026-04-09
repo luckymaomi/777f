@@ -6,7 +6,6 @@
       ruleType: "基准月",
       validityValue: 24,
       validityUnit: "日历月",
-      protectionDays: 0,
       baseMonthFlex: 1,
       rounding: "月底",
       enabled: true
@@ -14,10 +13,9 @@
     {
       canonical: "危险品",
       aliases: ["危险品", "DGET-危险品培训"],
-      ruleType: "90天保护",
+      ruleType: "3个月窗口（截止到前一日）",
       validityValue: 2,
       validityUnit: "年",
-      protectionDays: 90,
       baseMonthFlex: 0,
       rounding: "当日",
       enabled: true
@@ -28,7 +26,6 @@
       ruleType: "最新日期",
       validityValue: 24,
       validityUnit: "日历月",
-      protectionDays: 0,
       baseMonthFlex: 0,
       rounding: "月底",
       enabled: true
@@ -39,7 +36,6 @@
       ruleType: "最新日期",
       validityValue: 24,
       validityUnit: "日历月",
-      protectionDays: 0,
       baseMonthFlex: 0,
       rounding: "月底",
       enabled: true
@@ -50,7 +46,6 @@
       ruleType: "最新日期",
       validityValue: 24,
       validityUnit: "日历月",
-      protectionDays: 0,
       baseMonthFlex: 0,
       rounding: "月底",
       enabled: true
@@ -58,10 +53,9 @@
     {
       canonical: "英语能力",
       aliases: ["英语能力", "LG_STUDY-英语语言学习/考试"],
-      ruleType: "90天保护",
+      ruleType: "3个月窗口",
       validityValue: 3,
       validityUnit: "年",
-      protectionDays: 90,
       baseMonthFlex: 0,
       rounding: "当日",
       enabled: true
@@ -69,10 +63,9 @@
     {
       canonical: "汉语能力",
       aliases: ["汉语能力", "LG_STUDY-汉语语言学习/考试"],
-      ruleType: "90天保护",
+      ruleType: "3个月窗口",
       validityValue: 6,
       validityUnit: "年",
-      protectionDays: 90,
       baseMonthFlex: 0,
       rounding: "当日",
       enabled: true
