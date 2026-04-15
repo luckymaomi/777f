@@ -20,9 +20,7 @@ const tools = [
         items: [
             { name: 'PDF工具箱', desc: 'PDF预览、页面提取、转图片、合并、图片转PDF，支持旋转和批量操作', entry: 'pdf-tool' },
             { name: '图片工具箱', desc: '图片格式转换、压缩、调整尺寸、裁剪、Base64互转，支持批量操作', entry: 'image-tool' },
-            { name: '文件批量处理', desc: 'Python工具，批量重命名文件（添加前缀/后缀/删除/替换字符），创建同名文件夹，支持大量文件处理', entry: 'file-batch-tool' },
-            { name: 'Excel转Markdown', desc: '将Excel解析为结构化Markdown，方便提供给AI阅读，保留超链接和日期格式', entry: 'excel-to-markdown' },
-            { name: 'Word转Markdown', desc: '将Word文档转为Markdown，保留标题、列表、表格、超链接，支持预览和下载', entry: 'word-to-markdown' }
+            { name: '文件批量处理', desc: 'Python工具，批量重命名文件（添加前缀/后缀/删除/替换字符），创建同名文件夹，支持大量文件处理', entry: 'file-batch-tool' }
         ]
     },
     {
@@ -36,8 +34,7 @@ const tools = [
         category: 'manual',
         categoryName: '手册',
         items: [
-            { name: 'PDF加水印', desc: '手册工作使用，在PDF每页的相同位置添加图片，支持拖拽定位和精确数值调整', entry: 'pdf-stamp' },
-            { name: 'Markdown对比器', desc: '手册工作使用，对比两个Markdown文件的差异，支持并排/内联/渲染预览三种视图', entry: 'md-diff' }
+            { name: 'PDF加水印', desc: '手册工作使用，在PDF每页的相同位置添加图片，支持拖拽定位和精确数值调整', entry: 'pdf-stamp' }
         ]
     },
     {
@@ -50,8 +47,7 @@ const tools = [
             { name: '航线班次统计', desc: '根据排班表统计每人各航线班次', entry: 'crew-flight-stats' },
             { name: '重点人员标注', desc: '根据重点人员表对审班表进行颜色标注，支持多类别标记', entry: 'focus-crew' },
             { name: '提取员工号', desc: '从混杂文本中提取6位数字员工号，自动去重排序，支持一键复制', entry: 'crew-extract-id' },
-            { name: '换季学习抽风查询助手（测试）', desc: 'Python脚本，登录培训系统后批量查询换季学习记录和培训课时，并导出 Excel 核对结果。', entry: 'seasonal-learning-check-test' },
-            { name: 'agent', desc: '人工智能代理（测试），聊天式智能锁班，可实时查看思考过程与执行状态', entry: 'agent' },
+            { name: '换季学习抽风查询助手（测试）', desc: 'Python脚本，登录培训系统后批量查询换季学习记录和培训课时，并导出 Excel 核对结果。', entry: 'seasonal-learning-check-test' }
         ]
     }
 ];
