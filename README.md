@@ -1,1 +1,1 @@
-https://agentjz.github.io/777f/
+https://luckymaomi.github.io/777f/

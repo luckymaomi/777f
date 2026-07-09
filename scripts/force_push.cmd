@@ -8,9 +8,9 @@ if "%message%"=="" set "message=force update"
 git init
 git remote get-url origin >nul 2>nul
 if errorlevel 1 (
-  git remote add origin https://github.com/agentjz/777f
+  git remote add origin https://github.com/luckymaomi/777f
 ) else (
-  git remote set-url origin https://github.com/agentjz/777f
+  git remote set-url origin https://github.com/luckymaomi/777f
 )
 
 git add .
